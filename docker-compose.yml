@@ -1,0 +1,60 @@
+services:
+  postgis:
+    image: postgis/postgis:15-3.3
+    container_name: geospatial-postgis
+    environment:
+      POSTGRES_DB: geodb
+      POSTGRES_USER: geoportal
+      POSTGRES_PASSWORD: geopassword
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database:/docker-entrypoint-initdb.d
+    ports:
+      - "5432:5432"
+    networks:
+      - geospatial-network
+
+  backend:
+    build: ./backend
+    container_name: geospatial-backend
+    environment:
+      DATABASE_URL: postgresql://geoportal:geopassword@postgis:5432/geodb
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgis
+    volumes:
+      - ./backend:/app
+    networks:
+      - geospatial-network
+
+  frontend:
+    build: ./frontend
+    container_name: geospatial-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - geospatial-network
+
+  nginx:
+    image: nginx:alpine
+    container_name: geospatial-nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./frontend/build:/usr/share/nginx/html
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - geospatial-network
+
+networks:
+  geospatial-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
