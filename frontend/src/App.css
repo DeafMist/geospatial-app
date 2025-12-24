@@ -19,6 +19,10 @@ body {
   flex-direction: column;
 }
 
+.App > .container-fluid {
+  flex: 1 0 auto;
+}
+
 /* Стили для Leaflet */
 .leaflet-container {
   height: 600px;
