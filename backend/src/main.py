@@ -1,13 +1,17 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from contextlib import asynccontextmanager
 from typing import List
-import json
+import logging
 
 from . import models, schemas, crud
 from .database import SessionLocal, engine
+from .routing import routing_service
+
+# Настройка логирования
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 # Создаем таблицы
 models.Base.metadata.create_all(bind=engine)
@@ -101,6 +105,45 @@ def get_pois_by_category(category: str):
     try:
         pois = crud.get_pois_by_category(db, category)
         return pois
+    finally:
+        db.close()
+
+@app.get("/api/route")
+async def calculate_route(
+    start_lat: float = Query(..., description="Широта начальной точки"),
+    start_lng: float = Query(..., description="Долгота начальной точки"),
+    end_lat: float = Query(..., description="Широта конечной точки"),
+    end_lng: float = Query(..., description="Долгота конечной точки")
+):
+    """
+    Рассчитать маршрут на машине между двумя координатами
+    """
+    try:
+        route = await routing_service.calculate_route(
+            start_lat, start_lng, end_lat, end_lng
+        )
+        return route
+    except Exception as e:
+        logger.error(f"Error in route calculation: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/route/pois")
+async def calculate_route_between_pois(
+    start_id: int = Query(..., description="ID начальной POI"),
+    end_id: int = Query(..., description="ID конечной POI")
+):
+    """
+    Рассчитать маршрут на машине между двумя существующими POI
+    """
+    db = SessionLocal()
+    try:
+        route = await routing_service.calculate_route_between_pois(
+            start_id, end_id, db
+        )
+        return route
+    except Exception as e:
+        logger.error(f"Error in route between POIs: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
     finally:
         db.close()
 
